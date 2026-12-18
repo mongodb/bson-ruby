@@ -1,4 +1,8 @@
-# Code Contribution Policy
+Contributing
+============
+
+Code Contribution Policy
+------------------------
 
 Thank you for your interest in contributing to the BSON library for Ruby.
 
@@ -6,7 +10,7 @@ We are building this software together and appreciate and encourage contribution
 
 *This policy helps us maintain the reliability, security, and trustworthiness that production applications depend on. Thank you for understanding and for contributing thoughtfully to MongoDB.*
 
-## Overview
+### Overview
 
 * Code contributions require consistent human engagement until the code has been merged.
 * A pull request (PR) must establish the problem before describing the solution. Clearly state what is going wrong, for whom, and why it matters now. Maintainers may decline to review code until the problem is justified.
@@ -14,7 +18,7 @@ We are building this software together and appreciate and encourage contribution
 * You are expected to understand the motivations, design, and complete implementation of your contributions well enough to be able to explain them in your own words.
 * Maintainers can close a pull request for any reason, but we’ve listed some common ones below.
 
-## Why
+### Why
 
 At MongoDB, we believe in maintaining a strong community through emphasis on technical and social standards of engagement within our codebase.
 
@@ -22,7 +26,7 @@ External contributions are expected to be submitted, reviewed, and understood by
 
 This policy is intended to uphold a continued understanding of our software to guide development.
 
-## Contribution Standard: Authorship and Understanding
+### Contribution Standard: Authorship and Understanding
 
 *The guiding principle is understanding and consistent human engagement. Use whatever helps you do good work, but make sure you are present.*
 
@@ -55,3 +59,43 @@ This policy is intended to uphold a continued understanding of our software to g
   * The change does not address a clear, defined problem that is demonstrated by the author’s own real use case.
   * If the change results in a large pull request without prior consultation with maintainers of the repository.
   * Lack of human engagement during review.
+
+Code Conventions
+----------------
+
+Code style should fall in line with the style guide outlined by
+[Github](https://github.com/styleguide/ruby)
+
+Testing
+-------
+
+Bug fixes and new features should always have the appropriate specs, and the
+specs should follow the following guidelines:
+
+- Prefer `let` and `let!` over the use of instance variables and `subject`.
+- Prefer `expect(...).to eq(...) syntax over `...should eq(...)`.
+- Use shared examples to reduce duplication.
+- Use `describe "#method"` for instance method specs.
+- Use `describe ".method"` for class method specs.
+- Use `context` blocks to set up conditions.
+- Always provide descriptive specifications via `it`.
+
+Specs can be automatically run with Guard, via `bundle exec guard`
+
+Before commiting, run `rake` to ensure all specs pass with both pure Ruby and
+the native extensions.
+
+Git Etiquette
+-------------
+
+Please follow the commit message guidelines as outlined
+[in this blog post](http://tbaggery.com/2008/04/19/a-note-about-git-commit-messages.html).
+
+If the commit fixes a bug, please add the JIRA number on the last line:
+
+```
+[ close RUBY-492 ]
+```
+
+Please ensure that only one feature/bug fix is in each pull request, and
+that it is squashed into a single commit.
