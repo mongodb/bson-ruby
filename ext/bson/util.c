@@ -57,9 +57,6 @@ VALUE rb_bson_object_id_generator_next(int argc, VALUE* args, VALUE self)
   uint8_t* random_component;
   uint32_t counter_component;
   VALUE timestamp;
-  VALUE rb_bson_object_id_class;
-
-  rb_bson_object_id_class = pvt_const_get_2("BSON", "ObjectId");
 
   /* "Drivers SHOULD have an accessor method on an ObjectID class for
    * obtaining the timestamp value." */
