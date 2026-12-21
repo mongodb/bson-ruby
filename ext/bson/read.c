@@ -92,6 +92,9 @@ int32_t pvt_validate_length(byte_buffer_t *b)
  */
 VALUE pvt_read_field(byte_buffer_t *b, VALUE rb_buffer, uint8_t type, int argc, VALUE *argv, int depth)
 {
+  VALUE klass;
+  VALUE value;
+
   switch(type) {
     case BSON_TYPE_INT32: return pvt_get_int32(b);
     case BSON_TYPE_INT64: return pvt_get_int64(b, argc, argv);
@@ -101,50 +104,48 @@ VALUE pvt_read_field(byte_buffer_t *b, VALUE rb_buffer, uint8_t type, int argc, 
     case BSON_TYPE_ARRAY: return pvt_get_array_at_depth(argc, argv, rb_buffer, depth + 1);
     case BSON_TYPE_DOCUMENT: return pvt_get_hash_at_depth(argc, argv, rb_buffer, depth + 1);
     case BSON_TYPE_BOOLEAN: return pvt_get_boolean(b);
-    default:
-    {
-      VALUE klass;
-      VALUE value;
-
-      /* Null, ObjectId and UTC datetime values make up most of a typical
-       * document. As long as the registry maps them to their default classes,
-       * build them here instead of calling back into Ruby for each one. */
-      if (type == BSON_TYPE_NULL && pvt_default_class_for(type, rb_cNilClass)) {
+    /* Null, ObjectId and UTC datetime values make up most of a typical
+     * document. As long as the registry maps them to their default classes,
+     * build them here instead of calling back into Ruby for each one. */
+    case BSON_TYPE_NULL:
+      if (pvt_default_class_for(type, rb_cNilClass)) {
         pvt_check_field_args(argc, argv);
         return Qnil;
       }
-      if (type == BSON_TYPE_OBJECT_ID && pvt_default_class_for(type, rb_bson_object_id_class)) {
+      break;
+    case BSON_TYPE_OBJECT_ID:
+      if (pvt_default_class_for(type, rb_bson_object_id_class)) {
         pvt_check_field_args(argc, argv);
         return pvt_get_object_id(b);
       }
-      if (type == BSON_TYPE_DATE_TIME && pvt_default_class_for(type, rb_cTime)) {
+      break;
+    case BSON_TYPE_DATE_TIME:
+      if (pvt_default_class_for(type, rb_cTime)) {
         pvt_check_field_args(argc, argv);
         value = pvt_get_time(b);
         if (value != Qundef) {
           return value;
         }
       }
-
-      klass = rb_funcall(rb_bson_registry, rb_intern("get"), 1, INT2FIX(type));
-      if (argc > 1) {
-        rb_raise(rb_eArgError, "At most one argument is allowed");
-      } else if (argc > 0) {
-        VALUE call_args[2];
-        call_args[0] = rb_buffer;
-        Check_Type(argv[0], T_HASH);
-        call_args[1] = argv[0];
-#ifdef RB_PASS_KEYWORDS /* Ruby 2.7+ */
-        value = rb_funcallv_kw(klass, rb_intern("from_bson"), 2, call_args, RB_PASS_KEYWORDS);
-#else /* Ruby 2.6 and below */
-        value = rb_funcallv(klass, rb_intern("from_bson"), 2, call_args);
-#endif
-      } else {
-        value = rb_funcall(klass, rb_intern("from_bson"), 1, rb_buffer);
-      }
-      RB_GC_GUARD(klass);
-      return value;
-    }
+      break;
   }
+
+  klass = rb_funcall(rb_bson_registry, rb_intern("get"), 1, INT2FIX(type));
+  pvt_check_field_args(argc, argv);
+  if (argc > 0) {
+    VALUE call_args[2];
+    call_args[0] = rb_buffer;
+    call_args[1] = argv[0];
+#ifdef RB_PASS_KEYWORDS /* Ruby 2.7+ */
+    value = rb_funcallv_kw(klass, rb_intern("from_bson"), 2, call_args, RB_PASS_KEYWORDS);
+#else /* Ruby 2.6 and below */
+    value = rb_funcallv(klass, rb_intern("from_bson"), 2, call_args);
+#endif
+  } else {
+    value = rb_funcall(klass, rb_intern("from_bson"), 1, rb_buffer);
+  }
+  RB_GC_GUARD(klass);
+  return value;
 }
 
 /**
@@ -190,14 +191,16 @@ VALUE pvt_get_object_id(byte_buffer_t *b)
  */
 VALUE pvt_get_time(byte_buffer_t *b)
 {
+  uint64_t raw;
   int64_t millis;
   int64_t seconds;
   int64_t fraction;
   VALUE time;
 
   ENSURE_BSON_READ(b, 8);
-  memcpy(&millis, READ_PTR(b), 8);
-  millis = BSON_UINT64_FROM_LE(millis);
+  memcpy(&raw, READ_PTR(b), 8);
+  raw = BSON_UINT64_FROM_LE(raw);
+  memcpy(&millis, &raw, 8);
 
   seconds = millis / 1000;
   fraction = millis % 1000;
@@ -362,14 +365,13 @@ VALUE rb_bson_byte_buffer_get_cstring(VALUE self)
 VALUE pvt_get_hash_key(byte_buffer_t *b)
 {
   VALUE key;
-  int length;
+  size_t length;
 
-  length = (int)pvt_strnlen(b);
-  ENSURE_BSON_READ(b, length);
+  length = pvt_strnlen(b);
 #ifdef HAVE_RB_ENC_INTERNED_STR
-  key = rb_enc_interned_str(READ_PTR(b), length, rb_utf8_encoding());
+  key = rb_enc_interned_str(READ_PTR(b), (long)length, rb_utf8_encoding());
 #else
-  key = rb_enc_str_new(READ_PTR(b), length, rb_utf8_encoding());
+  key = rb_enc_str_new(READ_PTR(b), (long)length, rb_utf8_encoding());
 #endif
   b->read_position += length + 1;
   return key;

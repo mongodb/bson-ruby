@@ -124,6 +124,10 @@ describe 'Decoding document fields' do
   end
 
   context 'when the value is cut short' do
+    let(:expected_error) do
+      BSON::Environment.jruby? ? Java::JavaNio::BufferUnderflowException : RangeError
+    end
+
     def without_last_value_bytes(document, count)
       bytes = document.to_bson.to_s
       [ bytes.bytesize - count ].pack('l<').concat(bytes[4...(-count - 1)], BSON::NULL_BYTE)
@@ -131,12 +135,12 @@ describe 'Decoding document fields' do
 
     it 'raises for an object id' do
       bytes = without_last_value_bytes({ 'a' => BSON::ObjectId.new }, 3)
-      expect { BSON::Document.from_bson(BSON::ByteBuffer.new(bytes)) }.to raise_error(RangeError)
+      expect { BSON::Document.from_bson(BSON::ByteBuffer.new(bytes)) }.to raise_error(expected_error)
     end
 
     it 'raises for a datetime' do
       bytes = without_last_value_bytes({ 'a' => Time.at(0) }, 3)
-      expect { BSON::Document.from_bson(BSON::ByteBuffer.new(bytes)) }.to raise_error(RangeError)
+      expect { BSON::Document.from_bson(BSON::ByteBuffer.new(bytes)) }.to raise_error(expected_error)
     end
   end
 
